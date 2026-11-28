@@ -32,6 +32,7 @@ Add and delete expenses with a running total of money spent and money left.
 One-click demo: loads realistic sample data so you can see every feature immediately.
 Mobile-first design: built for the phone screen students actually use.
 Private by design: your allowance and expenses are stored only in your own browser (localStorage), with no accounts and no server database.
+
 How the prediction works
 Find the start of the current allowance cycle (the most recent payday).
 Count the days that have passed in this cycle.
@@ -52,6 +53,7 @@ Backend	One Vercel serverless function (/api/categorize) that keeps the API key 
 Storage	Browser localStorage
 Hosting	Vercel (deploys automatically from GitHub)
 Fonts	Plus Jakarta Sans and Inter (Google Fonts)
+
 Project structure
 ├── index.html          # page structure
 ├── style.css           # theme and layout
@@ -59,20 +61,24 @@ Project structure
 ├── api/
 │   └── categorize.js   # serverless function that calls the AI model
 └── images/             # logo and mascot
+
 Run it yourself
 Clone the repo.
 To try the app without the AI layer, open index.html in a browser. Everything works except AI categorization, which falls back to the keyword parser.
 For the full version, deploy to Vercel and add an environment variable named GEMINI_API_KEY containing your own Google Gemini API key. Never commit an API key to the repo.
+
 Known limitations
 Voice input works best in Chrome and Edge. Some browsers don't support speech recognition, so the mic button is hidden there and typing still works.
 Speech recognition sometimes mishears local words. Budgie shows what it heard and fills the form for you to check before saving, and the AI step corrects many of these.
 Expenses don't store dates yet, so history isn't split by cycle.
 Data lives in one browser on one device, so there's no sync between devices.
+
 What's next
 Dates and history for each expense, with a view per allowance cycle
 Weekly spending summaries and a nudge when pace changes
 Installable app (PWA) with reminders
 Savings goals, such as setting aside money for a laptop or semester fees
 More languages and regional-language voice support
+
 Built for
 CYE 2026 Hackathon
