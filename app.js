@@ -169,7 +169,7 @@ function renderExpenses(){
             localStorage.setItem("expenses",JSON.stringify(expenses));
             renderExpenses();
         });
-        list.appendChild(li);
+        list.prepend(li);
         li.appendChild(deleteEntry);
     });
 
