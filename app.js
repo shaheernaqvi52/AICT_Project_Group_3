@@ -197,17 +197,31 @@ function renderPrediction(spent,left,settings){
         const box=document.getElementById("prediction");
 
         if (spent===0){
-            box.textContent="Add an expense to see your prediction.";
-            setPill("Just getting started","good");
+            box.innerHTML=`
+            <div class="prediction-empty">
+                <img src="images/Peeking.png" alt="Budgie peeking" class="prediction-mascot">
+                <div>
+                    <strong>No expenses yet!</strong>
+                    <p>Add your first expense and I'll help you keep track of your allowance.</p>
+                </div>
+            </div>`;
+            setPill("Just Getting Started","good");
             return;
         }
         if (left===0){
-            box.textContent="You've used up your allowance for this allowance cycle.";
+            box.innerHTML="<p class='pred-headline'><strong>You've used up your allowance</strong> for this allowance cycle.<p>";
             setPill("Allowance used up","bad");
             return;
         }
         if(left<0){
-            box.textContent="You've gone PKR "+Math.abs(left) + " over your allowance this cycle.";
+            box.innerHTML=`
+            <p class="pred-headline">You're over your allowance this cycle.</p>
+            <div class="pred-stats">
+                <div class="pred-stat">
+                    <span class="pred-num">PKR ${Math.abs(left)}</span>
+                    <span class="pred-label">Over budget</span>
+                </div>
+            </div>`;
             setPill("Over Budget","bad")
             return;
         }
@@ -230,13 +244,32 @@ function renderPrediction(spent,left,settings){
         const safeDaily=Math.floor(left/daysToPayday);
 
         if (daysItLasts>=daysToPayday){
-            box.textContent="You're on Track! Your money will last until your next allowance. You can spend: PKR "+safeDaily+ " each day.";
+            box.innerHTML=`
+            <p class="pred-headline"><strong>You're on track!</strong> Your money will last until your next allowance.</p>
+            <div class="pred-stats">
+                <div class="pred-stat">
+                    <span class="pred-num">PKR ${safeDaily}</span>
+                    <span class="pred-label">You can spend per day</span>
+                </div>
+            </div>`;
             setPill("On track","good");
         } else{
             const runOut=new Date(today);
             runOut.setDate(today.getDate()+daysItLasts);
             const dateText=runOut.toLocaleDateString("en-GB",{day:"numeric",month:"long"});
-            box.textContent="At this pace you'll run out on " +dateText+", "+(daysToPayday-daysItLasts)+" days before your next allowance. "+"Spend under PKR "+safeDaily+" per day to make it last.";
+            const daysShort=daysToPayday-daysItLasts;
+            box.innerHTML=`
+            <p class="pred-headline">At this pace you'll run out on <strong>${dateText}</strong></p>
+            <div class="pred-stats">
+                <div class="pred-stat">
+                    <span class="pred-num">${daysShort} days</span>
+                    <span class="pred-label">Before your next allowance</span>
+                </div>
+                <div class="pred-stat">
+                    <span class="pred-num">PKR ${safeDaily}</span>
+                    <span class="pred-label">Safe to spend per day</span>
+                </div>
+            </div>`;
             setPill("Running low","warn");
         
         }
