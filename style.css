@@ -197,25 +197,59 @@ button{
     margin-bottom: 0;
 }
 
-.tagline-row {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center;
-    justify-content: center;
-    gap: 0px;
-    width: 100%;
+.prediction-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.tagline {
-    display: inline;
+.prediction-empty p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  opacity: 0.85;
 }
 
-.tagline-mascot {
-    width: 65px;
-    height: 65px;
-    object-fit: contain;
-    display: inline-block;
-    background: transparent !important;
-    padding: 0;
-    flex-shrink: 0;
+.prediction-mascot {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: var(--cream);
+  border-radius: 50%;
+  padding: 6px;
+}
+
+.hero .pred-headline {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.pred-headline strong {
+  color: var(--peach);
+}
+
+.pred-stats {
+  display: flex;
+  gap: 12px;
+}
+
+.pred-stat {
+  flex: 1;
+  background: rgba(245, 242, 233, 0.12);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.pred-num {
+  display: block;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--peach);
+}
+
+.pred-label {
+  font-size: 0.8rem;
+  opacity: 0.85;
 }
