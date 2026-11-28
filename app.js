@@ -319,7 +319,7 @@ if(!SpeechRecognition){
     const recognition = new SpeechRecognition();
 
     micBtn.addEventListener("click",function(){
-        recognition.lang=langSelect ? langSelect.value :"en-PK";
+        recognition.lang=langSelect ? langSelect.value :"en-US";
         voiceStatus.textContent= recognition.land==="ur-PK" ? "سن رہا ہوں..." : "Listening...";
         recognition.start();
     });
