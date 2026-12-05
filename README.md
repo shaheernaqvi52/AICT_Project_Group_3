@@ -1,10 +1,8 @@
 Budgie 🐦 — Make your allowance last the whole month
 
 Live demo: https://budgeting-app-dusky.vercel.app/
-Track: FinTech & Financial Inclusion (Track 3)
-Team: Bee 🐝 [Shaheer Abbas Naqvi, Maheen Rizwan]
 
-Tip for judges: open the live link in Chrome and click Try demo for a fast demo or enter monthly allowance and payday yourself.
+Tip: open the live link in Chrome and click Try demo for a fast demo or enter monthly allowance and payday yourself.
 
 The problem
 
@@ -79,6 +77,3 @@ Weekly spending summaries and a nudge when pace changes
 Installable app (PWA) with reminders
 Savings goals, such as setting aside money for a laptop or semester fees
 More languages and regional-language voice support
-
-Built for
-CYE 2026 Hackathon
