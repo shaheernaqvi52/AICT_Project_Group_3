@@ -320,7 +320,7 @@ if(!SpeechRecognition){
 
     micBtn.addEventListener("click",function(){
         recognition.lang=langSelect ? langSelect.value :"en-US";
-        voiceStatus.textContent= recognition.land==="ur-PK" ? "سن رہا ہوں..." : "Listening...";
+        voiceStatus.textContent= recognition.lang==="ur-PK" ? "سن رہا ہوں..." : "Listening...";
         recognition.start();
     });
 
