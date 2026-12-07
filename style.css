@@ -253,3 +253,14 @@ button{
   font-size: 0.8rem;
   opacity: 0.85;
 }
+.history-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--mint);
+}
+
+.history-card small {
+    color: var(--sage);
+}

@@ -8,7 +8,25 @@ const micBtn = document.getElementById("mic-btn");
 const voiceStatus=document.getElementById("voice-status");
 const SpeechRecognition=window.SpeechRecognition || window.webkitSpeechRecognition;
 const langSelect=document.getElementById("voice-lang");
-let expenses=JSON.parse(localStorage.getItem("expenses")) || [];
+let expenses=loadJSON("expenses",[]);
+expenses = expenses.map(function(e){
+    return { ...e, date: e.date || toDateString(new Date()),id:e.id||newID() };
+});
+
+
+function loadJSON(key, fallback){
+    try {
+        return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    } catch (e) {
+        return fallback;
+    }
+}
+
+function daysAgo(n){
+    const d=new Date();
+    d.setDate(d.getDate()-n);
+    return toDateString(d)
+}
 
 demoBtn.addEventListener("click",function(){
     const tenDaysAgo=new Date();
@@ -17,16 +35,94 @@ demoBtn.addEventListener("click",function(){
 
     const settings={allowance:15000, payday: payday};
     expenses=[
-        {amount:3500,category:"Food",note:"Groceries"},
-        {amount:2250,category:"Transport",note:"Bus ticket home"},
-        {amount:2000,category:"Other",note:"Registration fee for an event"},
-        {amount:1250,category:"Food",note:"Food from restaurant"}
+        {amount:3500,category:"Food",note:"Groceries",date:daysAgo(9),id:newID()},
+        {amount:2250,category:"Transport",note:"Bus ticket home",date:daysAgo(3),id:newID()},
+        {amount:2000,category:"Other",note:"Registration fee for an event",date:daysAgo(4),id:newID()},
+        {amount:1250,category:"Food",note:"Food from restaurant",date:daysAgo(6),id:newID()}
     ];
 
     localStorage.setItem("settings",JSON.stringify(settings));
     localStorage.setItem("expenses",JSON.stringify(expenses));
     showDashboard(settings);
 });
+
+function parseDateString(str){
+    const [y,m,d]=str.split("-").map(Number);
+    return new Date(y,m-1,d);
+}
+
+function cycleStartFor(date,payday){
+    let start=paydayIn(date.getFullYear(),date.getMonth(),payday);
+    if(start>date){
+        start=paydayIn(date.getFullYear(),date.getMonth()-1,payday);
+    }
+    return start;
+}
+
+function renderHistory(settings){
+    const box=document.getElementById("history-list");
+    box.innerHTML="";
+
+    const cycles={};
+    expenses.forEach(function(e){
+        const start=cycleStartFor(parseDateString(e.date),settings.payday);
+        const key=toDateString(start);
+        if (!cycles[key]){
+            cycles[key]={start:start,spent:0,byCategory:{}};
+        }
+        cycles[key].spent = cycles[key].spent+e.amount;
+        cycles[key].byCategory[e.category]=(cycles[key].byCategory[e.category]||0)+e.amount;
+    });
+
+    const keys=Object.keys(cycles).sort().reverse();
+    if (keys.length===0){
+        box.textContent="No history yet.";
+        return;
+    }
+
+    const fmt={day:"numeric",month:"short"};
+    keys.forEach(function(key){
+        const c=cycles[key];
+        const end=paydayIn(c.start.getFullYear(),c.start.getMonth()+1,settings.payday);
+        end.setDate(end.getDate()-1);
+        const label=c.start.toLocaleDateString("en-GB",fmt)+" - "+end.toLocaleDateString("en-GB",fmt);
+        const diff=settings.allowance-c.spent;
+        const result=diff>=0 ? "Saved PKR "+diff:"Over by PKR "+Math.abs(diff);
+        const breakdown=Object.keys(c.byCategory).map(function(cat){
+            return cat+" "+c.byCategory[cat];
+        }).join(" . ");
+
+        const card=document.createElement("div");
+        card.className="history-card";
+        card.innerHTML=
+        '<strong>'+label+'</strong>'+
+        '<span>Spent PKR ' + c.spent + ' · ' + result + '</span>' +
+        '<small>' + breakdown + '</small>';
+        box.appendChild(card);
+    });
+}
+
+function getCycle(payday){
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    let start=paydayIn(today.getFullYear(),today.getMonth(),payday);
+    if (start>today){
+        start=paydayIn(today.getFullYear(),today.getMonth()-1,payday);
+    }
+    const next=paydayIn(start.getFullYear(),start.getMonth()+1,payday);
+    return{today:today,start:start,next:next};
+}
+
+function newID(){
+    return Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+}
+
+function toDateString(d){
+    const y=d.getFullYear();
+    const m=String(d.getMonth()+1).padStart(2,"0");
+    const day=String(d.getDate()).padStart(2,"0");
+    return y+"-"+m+"-"+day;
+}
 
 function normalizeUrduDigits(str){
     const urduDigits="۰۱۲۳۴۵۶۷۸۹";
@@ -38,7 +134,7 @@ function normalizeUrduDigits(str){
 
 function parseExpense(text){
     const normalized=normalizeUrduDigits(text);
-    const lower=text.toLowerCase().replace(/,/g,"");
+    const lower=normalized.toLowerCase().replace(/,/g,"");
     const match=lower.match(/\d+/);
     const amount=match ? Number(match[0]):null;
     const keywords={
@@ -93,14 +189,16 @@ function parseExpense(text){
             "رکشہ", "بس", "میٹرو", "ٹیکسی", "پیٹرول", "بائیک", "کرایہ", "سفر"
         ]
     };
+    const padded = " " + lower.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ") + " ";
 
     let category="Other";
     for (const cat in keywords){
         const found=keywords[cat].some(function(word){
-            return lower.includes(word);
+            return padded.includes(" " + word + " ");
         });
         if (found){
             category=cat;
+            break;
         }
     }
     
@@ -156,16 +254,24 @@ function renderExpenses(){
     const list=document.getElementById("expense-list");
     list.innerHTML="";
 
+    const settings=loadJSON("settings",null);
+    const {start,next}=getCycle(settings.payday);
+    const startStr=toDateString(start);
+    const nextStr=toDateString(next);
+    const cycleExpenses=expenses.filter(function(e){
+        return e.date >= startStr && e.date < nextStr;
+    });
+
     let spent=0;
-    expenses.forEach(function (exp,index){
+    cycleExpenses.forEach(function (exp){
         spent=spent+exp.amount;
 
         const li=document.createElement("li");
-        li.textContent=exp.category+": PKR "+exp.amount+" " +exp.note;
+        li.textContent=exp.date + " . " + exp.category+": PKR "+exp.amount+" " +exp.note;
         const deleteEntry=document.createElement("button");
         deleteEntry.textContent="X";
-        deleteEntry.addEventListener("click",function(event){
-            expenses.splice(index,1);
+        deleteEntry.addEventListener("click",function(){
+            expenses=expenses.filter(function(e){return e.id !== exp.id;});
             localStorage.setItem("expenses",JSON.stringify(expenses));
             renderExpenses();
         });
@@ -173,7 +279,6 @@ function renderExpenses(){
         li.appendChild(deleteEntry);
     });
 
-    const settings=JSON.parse(localStorage.getItem("settings"));
     document.getElementById("show-spent").textContent=spent;
     const left=settings.allowance-spent;
     const leftEl=document.getElementById("show-left");
@@ -191,6 +296,12 @@ function renderExpenses(){
     document.getElementById("progress-fill").style.width=percent+"%"
 
     renderPrediction(spent,left,settings);
+    renderHistory(settings);
+}
+
+function paydayIn(year, month, payday){
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(payday, lastDay));
 }
 
 function renderPrediction(spent,left,settings){
@@ -209,7 +320,7 @@ function renderPrediction(spent,left,settings){
             return;
         }
         if (left===0){
-            box.innerHTML="<p class='pred-headline'><strong>You've used up your allowance</strong> for this allowance cycle.<p>";
+            box.innerHTML="<p class='pred-headline'><strong>You've used up your allowance</strong> for this allowance cycle.</p>";
             setPill("Allowance used up","bad");
             return;
         }
@@ -226,14 +337,7 @@ function renderPrediction(spent,left,settings){
             return;
         }
 
-        const today=new Date();
-        today.setHours(0,0,0,0);
-
-        let start=new Date(today.getFullYear(),today.getMonth(),settings.payday);
-        if (start>today){
-            start=new Date(today.getFullYear(),today.getMonth()-1,settings.payday);
-        }
-        const nextPayday=new Date(start.getFullYear(),start.getMonth()+1,settings.payday);
+        const { today ,start,next:nextPayday}=getCycle(settings.payday);
         
         const msPerDay=1000*60*60*24;
         const daysPassed=Math.round((today-start)/msPerDay)+1;
@@ -281,7 +385,9 @@ expenseForm.addEventListener("submit",function(event){
     const expense={
         amount: Number(document.getElementById("exp-amount").value),
         category: document.getElementById("exp-category").value,
-        note: document.getElementById("exp-note").value
+        note: document.getElementById("exp-note").value,
+        date: toDateString(new Date()),
+        id:newID()
     };
 
     expenses.push(expense);
