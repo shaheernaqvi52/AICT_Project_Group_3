@@ -330,3 +330,31 @@ button{
         width: 100%;
     }
 }
+#category-chart svg{
+    width:100%;
+    height:auto;
+    display:block;
+}
+
+.chart-label{
+    font-size:14px;
+    fill:var(--forest);
+}
+
+.chart-value{
+    font-size:13px;
+    fill:var(--sage);
+}
+
+.chart-track{
+    fill:var(--mint);
+    opacity:0.5;
+}
+
+.chart-bar{
+    fill:var(--sage);
+}
+
+.chart-bar-top{
+    fill:var(--peach);
+}
