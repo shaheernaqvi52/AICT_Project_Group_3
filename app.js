@@ -124,12 +124,73 @@ function renderHistory(settings){
 
         const card=document.createElement("div");
         card.className="history-card";
-        card.innerHTML=
-        '<strong>'+label+'</strong>'+
-        '<span>Spent PKR ' + c.spent + ' · ' + result + '</span>' +
-        '<small>' + breakdown + '</small>';
+        const title=document.createElement("strong");
+        title.textContent=label;
+        const summary=document.createElement("span");
+        summary.textContent="Spent PKR "+c.spent+" . "+result;
+        const details=document.createElement("small");
+        details.textContent=breakdown;
+        card.appendChild(title);
+        card.appendChild(summary);
+        card.appendChild(details);
         box.appendChild(card);
     });
+}
+
+function categoryTotals(expenses){
+    const totals={};
+    expenses.forEach(function(e){
+        totals[e.category]=(totals[e.category]||0)+e.amount;
+    });
+    return totals;
+}
+
+function renderCharts(cycleExpenses,settings){
+    renderCategoryChart(cycleExpenses);
+}
+
+function renderCategoryChart(cycleExpenses){
+    const box=document.getElementById("category-chart");
+    box.innerHTML="";
+    const totals=categoryTotals(cycleExpenses);
+    const names=Object.keys(totals).sort(function(a,b){
+        return totals[b]-totals[a];
+    });
+
+    if (names.length===0){
+        box.textContent="No expenses this cycle yet.";
+        return;
+    }
+
+    const width=400;
+    const rowH=44;
+    const max=totals[names[0]];
+
+    const svg=svgEl("svg",{
+        viewBox:"0 0 "+width+" "+(names.length*rowH),
+        role:"img",
+        "aria-label":"Spending by category this cycle"
+    });
+
+    names.forEach(function(name,i){
+        const barClass=i===0 ? "chart-bar chart-bar-top" : "chart-bar";
+        const y=i*rowH;
+        const barW=(totals[name]/max)*width;
+        const label=svgEl("text",{x:0,y:y+16,class:"chart-label"});
+        label.textContent=name;
+        const value=svgEl("text",{x:width,y:y+16,"text-anchor":"end",class:"chart-value"});
+        value.textContent="PKR "+totals[name];
+
+        const track=svgEl("rect",{x:0,y:y+24,width:width,height:12,rx:6,class:"chart-track"});
+        const bar=svgEl("rect",{x:0,y:y+24,width:barW,height:12,rx:6,class:barClass});
+
+        svg.appendChild(label);
+        svg.appendChild(value);
+        svg.appendChild(track);
+        svg.appendChild(bar);
+    });
+
+    box.appendChild(svg);
 }
 
 function getCycle(payday){
@@ -245,7 +306,7 @@ async function smartParse(text){
         const r=await fetch("/api/categorize",{
             method:"POST",
             headers:{"content-type":"application/json"},
-            body:JSON.stringify({text:text})
+            body:JSON.stringify({text:text,categories:categories})
         });
         const data=await r.json();
 
@@ -347,7 +408,17 @@ function renderExpenses(){
 
     renderPrediction(spent,left,settings);
     renderHistory(settings);
+    renderCharts(cycleExpenses,settings);
 }
+
+function svgEl(name,attrs){
+    const el=document.createElementNS("http://www.w3.org/2000/svg",name);
+    for (const key in attrs){
+        el.setAttribute(key,attrs[key]);
+    }
+    return el;
+}
+
 function paydayIn(year, month, payday){
     const lastDay = new Date(year, month + 1, 0).getDate();
     return new Date(year, month, Math.min(payday, lastDay));
