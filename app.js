@@ -8,6 +8,12 @@ const micBtn = document.getElementById("mic-btn");
 const voiceStatus=document.getElementById("voice-status");
 const SpeechRecognition=window.SpeechRecognition || window.webkitSpeechRecognition;
 const langSelect=document.getElementById("voice-lang");
+const categoryForm=document.getElementById("category-form");
+const categoryStatus=document.getElementById("category-status");
+const cancelEditBtn=document.getElementById("cancel-edit-btn");
+const expenseSubmitBtn=document.getElementById("expense-submit-btn");
+let editingExpenseId=null;
+let categories=loadJSON("categories",["Food","Transport","Other"]);
 let expenses=loadJSON("expenses",[]);
 expenses = expenses.map(function(e){
     return { ...e, date: e.date || toDateString(new Date()),id:e.id||newID() };
@@ -21,6 +27,30 @@ function loadJSON(key, fallback){
         return fallback;
     }
 }
+
+function populateCategories(){
+    const select=document.getElementById("exp-category");
+    const selected=select.value;
+    select.innerHTML="";
+    categories.forEach(function(category){
+        const option=document.createElement("option");
+        option.value=category;
+        option.textContent=category;
+        select.appendChild(option);
+    });
+    if(categories.includes(selected)){
+        select.value=selected;
+    }
+}
+
+function resetExpenseForm(){
+    expenseForm.reset();
+    editingExpenseId=null;
+    expenseSubmitBtn.textContent="Add";
+    cancelEditBtn.classList.add("hidden");
+}
+
+populateCategories();
 
 function daysAgo(n){
     const d=new Date();
@@ -130,8 +160,6 @@ function normalizeUrduDigits(str){
         return String(urduDigits.indexOf(d));
     });
 }
-
-
 function parseExpense(text){
     const normalized=normalizeUrduDigits(text);
     const lower=normalized.toLowerCase().replace(/,/g,"");
@@ -168,7 +196,7 @@ function parseExpense(text){
             //urdu
             "کھانا", "بریانی", "کڑاہی", "چائے", "ناشتہ", "روٹی", "نان", "سموسہ", "پراٹھا", "شوارما", "پیزا", "برگر"
         ],
-        
+
         Transport:[// Ride-hailing & delivery riders
             "uber", "indrive", "indriver", "yango", "careem", "bykea", "ride",
             "cab", "taxi", "captain", "driver", "fare", "kiraya",
@@ -201,7 +229,7 @@ function parseExpense(text){
             break;
         }
     }
-    
+
     const note = normalized
         .replace(/\d+/, "")
         .replace(/\b(rupees|rs|pkr)\b/gi, "")
@@ -224,7 +252,7 @@ async function smartParse(text){
         const jsonText=data.result.match(/\{[\s\S]*\}/)[0];
         const parsed=JSON.parse(jsonText);
 
-        const okCategory=["Food","Transport","Other"].includes(parsed.category);
+        const okCategory=categories.includes(parsed.category);
         const okAmount=parsed.amount===null || typeof parsed.amount==="number";
         if (!okCategory || !okAmount){
             throw new Error("bad answer");
@@ -267,16 +295,38 @@ function renderExpenses(){
         spent=spent+exp.amount;
 
         const li=document.createElement("li");
-        li.textContent=exp.date + " . " + exp.category+": PKR "+exp.amount+" " +exp.note;
+        const details=document.createElement("span");
+        details.textContent=exp.date + " . " + exp.category+": PKR "+exp.amount+" " +exp.note;
+        const actions=document.createElement("div");
+        actions.className="expense-actions";
+        const editEntry=document.createElement("button");
+        editEntry.textContent="Edit";
+        editEntry.className="edit-btn";
+        editEntry.addEventListener("click",function(){
+            document.getElementById("exp-amount").value=exp.amount;
+            document.getElementById("exp-category").value=exp.category;
+            document.getElementById("exp-note").value=exp.note;
+            editingExpenseId=exp.id;
+            expenseSubmitBtn.textContent="Update";
+            cancelEditBtn.classList.remove("hidden");
+            expenseForm.scrollIntoView({behavior:"smooth",block:"center"});
+        });
         const deleteEntry=document.createElement("button");
         deleteEntry.textContent="X";
+        deleteEntry.className="delete-btn";
         deleteEntry.addEventListener("click",function(){
             expenses=expenses.filter(function(e){return e.id !== exp.id;});
             localStorage.setItem("expenses",JSON.stringify(expenses));
+            if(editingExpenseId===exp.id){
+                resetExpenseForm();
+            }
             renderExpenses();
         });
         list.prepend(li);
-        li.appendChild(deleteEntry);
+        li.appendChild(details);
+        actions.appendChild(editEntry);
+        actions.appendChild(deleteEntry);
+        li.appendChild(actions);
     });
 
     document.getElementById("show-spent").textContent=spent;
@@ -298,7 +348,6 @@ function renderExpenses(){
     renderPrediction(spent,left,settings);
     renderHistory(settings);
 }
-
 function paydayIn(year, month, payday){
     const lastDay = new Date(year, month + 1, 0).getDate();
     return new Date(year, month, Math.min(payday, lastDay));
@@ -338,7 +387,7 @@ function renderPrediction(spent,left,settings){
         }
 
         const { today ,start,next:nextPayday}=getCycle(settings.payday);
-        
+
         const msPerDay=1000*60*60*24;
         const daysPassed=Math.round((today-start)/msPerDay)+1;
         const daysToPayday=Math.round((nextPayday-today)/msPerDay);
@@ -375,7 +424,7 @@ function renderPrediction(spent,left,settings){
                 </div>
             </div>`;
             setPill("Running low","warn");
-        
+
         }
     }
 
@@ -390,10 +439,45 @@ expenseForm.addEventListener("submit",function(event){
         id:newID()
     };
 
-    expenses.push(expense);
+    if(editingExpenseId){
+        const oldExpense=expenses.find(function(e){return e.id===editingExpenseId;});
+        expense.id=editingExpenseId;
+        expense.date=oldExpense ? oldExpense.date:expense.date;
+        expenses=expenses.map(function(e){
+            return e.id===editingExpenseId ? expense:e;
+        });
+    }else{
+        expenses.push(expense);
+    }
     localStorage.setItem("expenses",JSON.stringify(expenses));
-    expenseForm.reset();
+    resetExpenseForm();
     renderExpenses();
+});
+
+cancelEditBtn.addEventListener("click",function(){
+    resetExpenseForm();
+});
+
+categoryForm.addEventListener("submit",function(event){
+    event.preventDefault();
+    const input=document.getElementById("new-category");
+    const category=input.value.trim();
+    if(!category){
+        return;
+    }
+    const exists=categories.some(function(item){
+        return item.toLowerCase()===category.toLowerCase();
+    });
+    if(exists){
+        categoryStatus.textContent="This category already exists.";
+        return;
+    }
+    categories.push(category);
+    localStorage.setItem("categories",JSON.stringify(categories));
+    populateCategories();
+    document.getElementById("exp-category").value=category;
+    input.value="";
+    categoryStatus.textContent="Category added successfully!";
 });
 
 form.addEventListener("submit",function (event){
@@ -415,6 +499,7 @@ if (saved){
 resetBtn.addEventListener("click",function(){
     localStorage.removeItem("expenses");
     localStorage.removeItem("settings");
+    localStorage.removeItem("categories");
     location.reload();
 });
 
@@ -437,7 +522,9 @@ if(!SpeechRecognition){
         if (parsed.amount !==null){
             document.getElementById("exp-amount").value=parsed.amount;
         }
-        document.getElementById("exp-category").value=parsed.category;
+        if(categories.includes(parsed.category)){
+            document.getElementById("exp-category").value=parsed.category;
+        }
         document.getElementById("exp-note").value=parsed.note;
         voiceStatus.textContent='Heard: "'+transcript+'". Check the fields and press Add.';
     });

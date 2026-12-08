@@ -264,3 +264,69 @@ button{
 .history-card small {
     color: var(--sage);
 }
+
+/* Expense Edit and Delete Buttons */
+#expense-list li {
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.expense-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#expense-list .edit-btn {
+    background: var(--sage);
+    color: white;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
+
+#expense-list .delete-btn {
+    background: var(--danger);
+    color: white;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
+
+/* Custom Category Section */
+#category-form {
+    margin-top: 12px;
+    padding: 14px;
+    background: var(--cream);
+    border-radius: 12px;
+}
+
+#category-form input {
+    margin-top: 8px;
+}
+
+#category-form button {
+    margin-top: 4px;
+}
+
+#category-status {
+    color: var(--sage);
+    font-size: 0.9rem;
+    margin-top: 8px;
+}
+
+/* Cancel Edit Button */
+#cancel-edit-btn {
+    background: var(--danger);
+    color: white;
+    margin-left: 6px;
+}
+
+/* Small screens */
+@media (max-width: 380px) {
+    #expense-list li {
+        align-items: flex-start;
+    }
+
+    .expense-actions {
+        width: 100%;
+    }
+}
