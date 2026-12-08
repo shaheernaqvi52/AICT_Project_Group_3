@@ -103,11 +103,6 @@ button{
     text-align: center;
     margin-bottom:16px;
 }
-.tagline{
-    margin:-8px 0 0;
-    color: var(--sage);
-}
-
 .hero{
     background:var(--forest);
     color:var(--cream);
@@ -181,42 +176,132 @@ button{
     background:var(--danger);
     color:white;
 }
-#prediction{
-    line-height:1.5;
-}
-
-.voice-controls {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-bottom: 8px;
-}
-
-.voice-controls select {
-    width: auto;
-    margin-bottom: 0;
-}
-
 .tagline-row {
     display: flex !important;
     flex-direction: row !important;
     align-items: center;
     justify-content: center;
-    gap: 0px;
+    gap: 3px;
     width: 100%;
+    flex-wrap: nowrap;
 }
 
-.tagline {
+.tagline-row .tagline {
     margin: 0;
-    display: inline;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-block;
 }
 
-.tagline-mascot {
-    width: 65px;
-    height: 65px;
+.tagline-row .tagline-mascot {
+    width: 55px !important;
+    height: 55px !important;
+    max-width: 55px;
     object-fit: contain;
     display: inline-block;
-    background: transparent !important;
+    flex-shrink: 0;
+    background: transparent;
     padding: 0;
+}
+.prediction-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px 0;
+    text-align: left;
+}
+
+.prediction-mascot {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.prediction-empty strong {
+    display: block;
+    font-size: 1.05rem;
+    margin-bottom: 5px;
+    color: var(--cream);
+}
+
+.prediction-empty p {
+    font-size: 0.88rem;
+    opacity: 0.85;
+    line-height: 1.5;
+}
+
+#prediction strong {
+    color: var(--peach);
+    font-weight: 700;
+}
+
+/* Expense edit and delete controls */
+#expense-list li {
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.expense-info {
+    flex: 1;
+    min-width: 120px;
+    overflow-wrap: anywhere;
+}
+
+.expense-buttons {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#expense-list .edit-btn {
+    background: var(--sage);
+    color: white;
+    padding: 5px 12px;
+    font-size: 0.85rem;
+}
+
+#expense-list .delete-btn {
+    background: var(--mint);
+    color: var(--forest);
+    padding: 5px 12px;
+    font-size: 0.85rem;
+}
+
+.secondary-btn {
+    background: var(--sage);
+}
+
+.expense-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.category-section {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid var(--mint);
+}
+
+#category-status,
+#voice-status {
+    font-size: 0.85rem;
+    margin: 6px 0;
+}
+
+.voice-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.voice-controls select {
+    flex: 1;
+}
+
+.voice-controls button {
     flex-shrink: 0;
 }

@@ -1,73 +1,99 @@
+
 <!DOCTYPE html>
 <html>
-    <head>
-        <title>Allowance Tracker</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link rel="icon" href="images/WebsiteHeader.jpeg">
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600%family=Plus+Jakarta+Sans:wght@700&display=swap" rel="stylesheet">
-        <link rel="stylesheet" href="style.css">
-    </head>
-    <body>
-       <header class="app-header">
+<head>
+    <title>Allowance Tracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="images/WebsiteHeader.jpeg">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="app-header">
         <img src="images/MainLogo.png" alt="Budgie" class="logo">
         <h1></h1>
-<div class="tagline-row">
-    <span class="tagline">
-        Make your allowance last the whole month!
-    </span><img
-        src="images/budgie_resting-removebg-preview.png"
-        alt="Budgie"
-        class="tagline-mascot">
-</div>
+        <div class="tagline-row">
+            <span class="tagline">Make your allowance last the whole month!</span>
+            <img src="images/budgie_resting-removebg-preview.png"
+                 alt="Budgie" class="tagline-mascot">
+        </div>
+    </header>
 
-</header>
-        <section id="setup-screen">
-        <form id="setup-form"></form>
-                <label>Monthly allowance (PKR)</label>
-                <input type="number" id="allowance" required>
+    <section id="setup-screen">
+        <form id="setup-form">
+            <label>Monthly allowance (PKR)</label>
+            <input type="number" id="allowance" min="1" required>
 
-                <label>Day of month it arrives</label>
-                <input type="number" id="payday" min="1" max="31" required>
+            <label>Day of month it arrives</label>
+            <input type="number" id="payday" min="1" max="31" required>
 
-                <button type="submit">Start Tracking</button>
-            </form>
-            <button id="demo-btn">Try Demo</button>
-        </section>
+            <button type="submit">Start Tracking</button>
+        </form>
+        <button id="demo-btn" type="button">Try Demo</button>
+    </section>
 
-        <section id="dashboard" class="hidden">
-            <div class="hero">
-                <p class="hero-label">Money left</p>
-                <p class="hero-amount" id="show-left"></p>
-                <div class="progress"><div id="progress-fill"></div></div>
-                <p class="hero-sub">Spent PKR <span id="show-spent">0</span> of PKR <span id="show-allowance"></span></p>
-                <span id="status-pill" class="pill"></span>
-                <p id="prediction"></p>
-            </div>
-            <p>Allowance arrives on day <span id="show-payday"></span></p>
-            <h3>Add Expense</h3>
-            <form id="expense-form">
-                <input type="number" id="exp-amount" min="1" placeholder="Amount" required>
-                <select id="exp-category">
-                    <option>Food</option>
-                    <option>Transport</option>
-                    <option>Other</option>
+    <section id="dashboard" class="hidden">
+        <div class="hero">
+            <p class="hero-label">Money left</p>
+            <p class="hero-amount" id="show-left"></p>
+            <div class="progress"><div id="progress-fill"></div></div>
+            <p class="hero-sub">
+                Spent PKR <span id="show-spent">0</span>
+                of PKR <span id="show-allowance"></span>
+            </p>
+            <span id="status-pill" class="pill"></span>
+            <p id="prediction"></p>
+        </div>
+
+        <p>Allowance arrives on day <span id="show-payday"></span></p>
+
+        <h3>Add Expense</h3>
+        <form id="expense-form">
+            <input type="number" id="exp-amount" min="1"
+                   placeholder="Amount" required>
+
+            <select id="exp-category" required>
+                <option value="Food">Food</option>
+                <option value="Transport">Transport</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <input type="text" id="exp-note" placeholder="Note (Optional)">
+
+            <div class="voice-controls">
+                <button type="button" id="mic-btn">Speak</button>
+                <select id="voice-lang">
+                    <option value="en-PK">English (PK)</option>
+                    <option value="ur-PK">اردو (Urdu)</option>
                 </select>
-                <input type="text" id="exp-note" placeholder="Note (Optional)">
-                <div class="voice-controls">
-                    <button type="button" id="mic-btn">Speak</button>
-                    <select id="voice-lang">
-                        <option value="en-PK">English (PK)</option>
-                        <option value="ur-PK">اردو (Urdu)</option>
-                    </select>
-                </div>
-                <p id="voice-status"></p>
-                <button type="submit">Add</button>
-            </form>
-            <h3>Recent Expenses</h3>
-            <ul id="expense-list"></ul>
-            <button id="reset-btn">Reset</button>
-        </section>
+            </div>
 
-        <script src="app.js"></script>
-    </body>
+            <p id="voice-status"></p>
+
+            <div class="expense-actions">
+                <button type="submit" id="expense-submit-btn">Add Expense</button>
+                <button type="button" id="cancel-edit-btn" class="secondary-btn hidden">
+                    Cancel Edit
+                </button>
+            </div>
+        </form>
+
+        <div class="category-section">
+            <h3>Custom Categories</h3>
+            <form id="category-form">
+                <input type="text" id="new-category"
+                       placeholder="e.g. University, Shopping" maxlength="25" required>
+                <button type="submit">Add Category</button>
+            </form>
+            <p id="category-status"></p>
+        </div>
+
+        <h3>Recent Expenses</h3>
+        <ul id="expense-list"></ul>
+
+        <button id="reset-btn" type="button">Reset</button>
+    </section>
+
+    <script src="app.js"></script>
+</body>
 </html>
