@@ -680,3 +680,76 @@ if(!SpeechRecognition){
         voiceStatus.textContent="Couldn't hear that. Try again or type it.";
     });
 }
+const summarizeBtn = document.getElementById("summarize-btn");
+const summaryStatus = document.getElementById("summary-status");
+const summaryResult = document.getElementById("summary-result");
+
+summarizeBtn.addEventListener("click", async function () {
+    if (expenses.length === 0) {
+        summaryStatus.textContent = "Add some expenses first!";
+        summaryResult.innerHTML = "";
+        return;
+    }
+
+    summarizeBtn.disabled = true;
+    summaryStatus.textContent = "Gemini is analysing your expenses...";
+    summaryResult.innerHTML = "";
+
+    try {
+        const response = await fetch("/api/summarize", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ expenses: expenses })
+        });
+
+        const responseText = await response.text();
+        let data;
+
+        try {
+            data = JSON.parse(responseText);
+        } catch (e) {
+            throw new Error("Server returned an invalid response: " + (responseText || "Empty response"));
+        }
+
+        if (!response.ok) {
+            throw new Error(data.error || "Could not generate summary");
+        }
+
+        const result = JSON.parse(data.result);
+
+        summaryStatus.textContent = "Your AI spending summary:";
+
+        const summary = document.createElement("p");
+        summary.textContent = result.summary;
+        summaryResult.appendChild(summary);
+
+        const category = document.createElement("p");
+        category.textContent = "Highest spending category: " + result.topCategory;
+        summaryResult.appendChild(category);
+
+        const observationsHeading = document.createElement("h4");
+        observationsHeading.textContent = "Spending Observations";
+        summaryResult.appendChild(observationsHeading);
+
+        result.observations.forEach(function (item) {
+            const p = document.createElement("p");
+            p.textContent = "• " + item;
+            summaryResult.appendChild(p);
+        });
+
+        const suggestionsHeading = document.createElement("h4");
+        suggestionsHeading.textContent = "Budgeting Suggestions";
+        summaryResult.appendChild(suggestionsHeading);
+
+        result.suggestions.forEach(function (item) {
+            const p = document.createElement("p");
+            p.textContent = "• " + item;
+            summaryResult.appendChild(p);
+        });
+
+    } catch (error) {
+        summaryStatus.textContent = "Sorry, something went wrong: " + error.message;
+    }
+
+    summarizeBtn.disabled = false;
+});
