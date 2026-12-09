@@ -193,7 +193,6 @@ function renderCategoryChart(cycleExpenses){
 
     box.appendChild(svg);
 }
-
 function renderTimeCheart(cycleExpenses,settings){
     const box=document.getElementById("time-chart");
     box.innerHTML="";
@@ -377,7 +376,6 @@ function parseExpense(text){
         .trim();
     return{amount:amount, category:category,note:note};
 }
-
 async function smartParse(text){
     try{
         const r=await fetch("/api/categorize",{
@@ -575,7 +573,6 @@ function renderPrediction(spent,left,settings){
 
         }
     }
-
 expenseForm.addEventListener("submit",function(event){
     event.preventDefault();
 
@@ -678,5 +675,96 @@ if(!SpeechRecognition){
     });
     recognition.addEventListener("error",function(){
         voiceStatus.textContent="Couldn't hear that. Try again or type it.";
+    });
+}
+
+const summarizeBtn = document.getElementById("summarize-btn");
+const summaryStatus = document.getElementById("summary-status");
+const summaryResult = document.getElementById("summary-result");
+
+if (summarizeBtn && summaryStatus && summaryResult) {
+    summarizeBtn.addEventListener("click", async function () {
+        const settings = loadJSON("settings", null);
+
+        if (!settings) {
+            summaryStatus.textContent = "Please set up your allowance first.";
+            summaryResult.innerHTML = "";
+            return;
+        }
+
+        const { start, next } = getCycle(settings.payday);
+        const startStr = toDateString(start);
+        const nextStr = toDateString(next);
+        const cycleExpenses = expenses.filter(function (e) {
+            return e.date >= startStr && e.date < nextStr;
+        });
+
+        if (cycleExpenses.length === 0) {
+            summaryStatus.textContent = "Add some expenses this cycle first!";
+            summaryResult.innerHTML = "";
+            return;
+        }
+
+        summarizeBtn.disabled = true;
+        summaryStatus.textContent = "Gemini is analysing your expenses...";
+        summaryResult.innerHTML = "";
+
+        try {
+            const response = await fetch("/api/summarize", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ expenses: cycleExpenses, allowance: settings.allowance })
+            });
+
+            const responseText = await response.text();
+            let data;
+
+            try {
+                data = JSON.parse(responseText);
+            } catch (e) {
+                throw new Error("Server returned an invalid response: " + (responseText || "Empty response"));
+            }
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not generate summary");
+            }
+
+            const result = JSON.parse(data.result);
+
+            summaryStatus.textContent = "Your AI spending summary:";
+
+            const summary = document.createElement("p");
+            summary.textContent = result.summary;
+            summaryResult.appendChild(summary);
+
+            const category = document.createElement("p");
+            category.textContent = "Highest spending category: " + result.topCategory;
+            summaryResult.appendChild(category);
+
+            const observationsHeading = document.createElement("h4");
+            observationsHeading.textContent = "Spending Observations";
+            summaryResult.appendChild(observationsHeading);
+
+            result.observations.forEach(function (item) {
+                const p = document.createElement("p");
+                p.textContent = "• " + item;
+                summaryResult.appendChild(p);
+            });
+
+            const suggestionsHeading = document.createElement("h4");
+            suggestionsHeading.textContent = "Budgeting Suggestions";
+            summaryResult.appendChild(suggestionsHeading);
+
+            result.suggestions.forEach(function (item) {
+                const p = document.createElement("p");
+                p.textContent = "• " + item;
+                summaryResult.appendChild(p);
+            });
+
+        } catch (error) {
+            summaryStatus.textContent = "Sorry, something went wrong: " + error.message;
+        } finally {
+            summarizeBtn.disabled = false;
+        }
     });
 }
