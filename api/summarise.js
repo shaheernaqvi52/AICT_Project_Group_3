@@ -1,3 +1,4 @@
+
 module.exports = async function (req, res) {
     try {
         if (req.method !== "POST") {
@@ -12,6 +13,8 @@ module.exports = async function (req, res) {
             ? req.body.expenses.slice(0, 100)
             : [];
 
+        const allowance = Number(req.body && req.body.allowance) || 0;
+
         if (expenses.length === 0) {
             return res.status(400).json({ error: "No expenses provided" });
         }
@@ -25,12 +28,36 @@ module.exports = async function (req, res) {
             };
         });
 
+        let totalSpent = 0;
+        const categoryTotals = {};
+
+        safeExpenses.forEach(function (expense) {
+            totalSpent = totalSpent + expense.amount;
+            categoryTotals[expense.category] =
+                (categoryTotals[expense.category] || 0) + expense.amount;
+        });
+
+        const topCategory = Object.keys(categoryTotals).sort(function (a, b) {
+            return categoryTotals[b] - categoryTotals[a];
+        })[0];
+
+        const spendingData = {
+            allowance: allowance,
+            totalSpent: totalSpent,
+            remaining: allowance - totalSpent,
+            categoryTotals: categoryTotals,
+            topCategory: topCategory
+        };
+
         const prompt =
             `You are a helpful budgeting assistant for a student in Pakistan. ` +
-            `Analyse these expenses, which are in PKR: ${JSON.stringify(safeExpenses)}. ` +
+            `All amounts are in PKR. Here are the expense records: ${JSON.stringify(safeExpenses)}. ` +
+            `Here are the exact spending calculations already performed by JavaScript: ${JSON.stringify(spendingData)}. ` +
+            `Use these provided calculations exactly. Do not recalculate, estimate, or change any totals or category amounts. ` +
+            `The highest spending category is already identified. Do not choose a different one. ` +
             `Give a short, friendly and practical spending summary. ` +
-            `Identify the highest spending category and useful spending patterns. ` +
-            `Give suggestions based only on the provided data. ` +
+            `Mention useful spending patterns based only on the provided data. ` +
+            `Give practical budgeting suggestions based only on the provided data. ` +
             `Do not invent missing information or judge the student. ` +
             `Return your response in simple English as valid JSON.`;
 
@@ -46,13 +73,12 @@ module.exports = async function (req, res) {
                     contents: [{ parts: [{ text: prompt }] }],
                     generationConfig: {
                         temperature: 0.3,
-                        maxOutputTokens: 500,
+                        maxOutputTokens: 1200,
                         responseMimeType: "application/json",
                         responseSchema: {
                             type: "OBJECT",
                             properties: {
                                 summary: { type: "STRING" },
-                                topCategory: { type: "STRING" },
                                 observations: {
                                     type: "ARRAY",
                                     items: { type: "STRING" }
@@ -62,7 +88,7 @@ module.exports = async function (req, res) {
                                     items: { type: "STRING" }
                                 }
                             },
-                            required: ["summary", "topCategory", "observations", "suggestions"]
+                            required: ["summary", "observations", "suggestions"]
                         }
                     }
                 })
@@ -70,9 +96,44 @@ module.exports = async function (req, res) {
 
             const data = await response.json();
 
-            if (response.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
+            if (response.ok) {
+                const candidate = data.candidates && data.candidates[0];
+                const finishReason = candidate && candidate.finishReason;
+                const generatedText = candidate &&
+                    candidate.content &&
+                    candidate.content.parts &&
+                    candidate.content.parts[0] &&
+                    candidate.content.parts[0].text;
+
+                if (finishReason === "MAX_TOKENS") {
+                    return res.status(502).json({
+                        error: "Gemini response was cut off. Please try again."
+                    });
+                }
+
+                if (!generatedText) {
+                    return res.status(502).json({
+                        error: "Gemini returned an empty response."
+                    });
+                }
+
+                let result;
+
+                try {
+                    result = JSON.parse(generatedText);
+                } catch (e) {
+                    return res.status(502).json({
+                        error: "Gemini returned invalid JSON. Please try again."
+                    });
+                }
+
+                result.topCategory = topCategory;
+                result.totalSpent = totalSpent;
+                result.categoryTotals = categoryTotals;
+                result.allowance = allowance;
+
                 return res.status(200).json({
-                    result: data.candidates[0].content.parts[0].text
+                    result: JSON.stringify(result)
                 });
             }
 
