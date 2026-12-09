@@ -147,6 +147,7 @@ function categoryTotals(expenses){
 
 function renderCharts(cycleExpenses,settings){
     renderCategoryChart(cycleExpenses);
+    renderTimeCheart(cycleExpenses,settings);
 }
 
 function renderCategoryChart(cycleExpenses){
@@ -192,6 +193,82 @@ function renderCategoryChart(cycleExpenses){
 
     box.appendChild(svg);
 }
+
+function renderTimeCheart(cycleExpenses,settings){
+    const box=document.getElementById("time-chart");
+    box.innerHTML="";
+    if (cycleExpenses.length===0){
+        box.textContent="No expenses this cycle.";
+        return;
+    }
+    const {today,start,next}=getCycle(settings.payday);
+    const msPerDay=1000*60*60*24;
+    const days=Math.round((next-start)/msPerDay);
+    const todayIdx=Math.round((today-start)/msPerDay);
+    const daily=new Array(todayIdx+1).fill(0);
+    cycleExpenses.forEach(function(e){
+        const idx=Math.round((parseDateString(e.date)-start)/msPerDay);
+        if (idx>=0 && idx<=todayIdx){
+            daily[idx]=daily[idx]+e.amount;
+        }
+    });
+
+    const cumulative=[];
+    let running=0;
+    daily.forEach(function(amount){
+        running=running+amount;
+        cumulative.push(running);
+    });
+
+    const left=48, right=392,top=24,bottom=170;
+    const rate=running/(todayIdx+1);
+    const projected=running+rate*(days-1-todayIdx);
+    const yMax=Math.max(settings.allowance,projected);
+    const xAt=function(d){ return left+(d/(days-1))*(right-left);};
+    const yAt=function(v){ return bottom-(v/yMax)*(bottom-top);};
+    const svg=svgEl("svg",{
+        viewBox:"0 0 400 210",
+        role:"img",
+        "aria-label":"Total spent each day this cycle compared with the allowance"
+    });
+
+    svg.appendChild(svgEl("line",{x1:left,y1:bottom,x2:right,y2:bottom,class:"chart-axis"}));
+    const limitY=yAt(settings.allowance);
+    svg.appendChild(svgEl("line",{x1:left,y1:limitY,x2:right,y2:limitY,class:"chart-limit"}));
+    const limitLabel=svgEl("text",{x:left,y:limitY-6,class:"chart-value"});
+    limitLabel.textContent="Allowance PKR "+settings.allowance;
+    svg.appendChild(limitLabel);
+
+    let points="";
+    cumulative.forEach(function(v,d){
+        points=points+xAt(d)+","+yAt(v)+" ";
+    });
+    svg.appendChild(svgEl("polyline",{points:points.trim(),class:"chart-line"}));
+    if (todayIdx<days-1){
+        svg.appendChild(svgEl("line",{
+            x1:xAt(todayIdx),y1:yAt(running),
+            x2:xAt(days-1),y2:yAt(projected),
+            class:"chart-projection"
+        }));
+
+        const projLabel=svgEl("text",{x:(right+left)/2,y:192,"text-anchor":"middle",class:"chart-value"});
+        projLabel.textContent="Dotted line: PKR "+Math.round(projected)+" by the end";
+        svg.appendChild(projLabel);
+    }
+    svg.appendChild(svgEl("circle",{cx:xAt(todayIdx),cy:yAt(running),r:4,class:"chart-dot"}));
+    const fmt={day:"numeric",month:"short"};
+    const lastDay=new Date(next);
+    lastDay.setDate(lastDay.getDate()-1);
+
+    const startLabel=svgEl("text",{x:left,y:192,class:"chart-value"});
+    startLabel.textContent=start.toLocaleDateString("en-GB",fmt);
+    const endLabel=svgEl("text",{x:right,y:192,"text-anchor":"end",class:"chart-value"});
+    endLabel.textContent=lastDay.toLocaleDateString("en-GB",fmt);
+    svg.appendChild(startLabel);
+    svg.appendChild(endLabel);
+    box.appendChild(svg);
+}
+
 
 function getCycle(payday){
     const today = new Date();

@@ -358,3 +358,39 @@ button{
 .chart-bar-top{
     fill:var(--peach);
 }
+#time-chart svg{
+    width:100%;
+    height:auto;
+    display:block;
+}
+
+.chart-axis{
+    stroke:var(--sage);
+    stroke-width:1;
+}
+
+.chart-limit{
+    stroke:var(--danger);
+    stroke-width:1.5;
+    stroke-dasharray:6 4;
+}
+
+.chart-line{
+    fill:none;
+    stroke:var(--forest);
+    stroke-width:2.5;
+    stroke-linejoin:round;
+    stroke-linecap:round;
+}
+
+.chart-dot{
+    fill:var(--peach);
+    stroke:var(--forest);
+    stroke-width:2;
+}
+.chart-projection{
+    stroke:var(--sage);
+    stroke-width:2;
+    stroke-dasharray:2 5;
+    stroke-linecap:round;
+}
