@@ -394,3 +394,19 @@ button{
     stroke-dasharray:2 5;
     stroke-linecap:round;
 }
+.section-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:24px;
+}
+
+.section-header h3{
+    margin:0;
+}
+
+#toggle-expenses{
+    margin-top:0;
+    padding:6px 14px;
+    font-size:0.9rem;
+}

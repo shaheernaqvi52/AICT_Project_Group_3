@@ -18,6 +18,9 @@ let expenses=loadJSON("expenses",[]);
 expenses = expenses.map(function(e){
     return { ...e, date: e.date || toDateString(new Date()),id:e.id||newID() };
 });
+const toggleBtn = document.getElementById("toggle-expenses");
+const COLLAPSED_COUNT = 2;
+let expensesExpanded = false;
 
 
 function loadJSON(key, fallback){
@@ -147,7 +150,7 @@ function categoryTotals(expenses){
 
 function renderCharts(cycleExpenses,settings){
     renderCategoryChart(cycleExpenses);
-    renderTimeCheart(cycleExpenses,settings);
+    renderTimeChart(cycleExpenses,settings);
 }
 
 function renderCategoryChart(cycleExpenses){
@@ -193,7 +196,7 @@ function renderCategoryChart(cycleExpenses){
 
     box.appendChild(svg);
 }
-function renderTimeCheart(cycleExpenses,settings){
+function renderTimeChart(cycleExpenses,settings){
     const box=document.getElementById("time-chart");
     box.innerHTML="";
     if (cycleExpenses.length===0){
@@ -427,9 +430,16 @@ function renderExpenses(){
     });
 
     let spent=0;
-    cycleExpenses.forEach(function (exp){
-        spent=spent+exp.amount;
+    cycleExpenses.forEach(function(e){
+        spent=spent+e.amount;
+    });
 
+
+    const visible = expensesExpanded
+        ? cycleExpenses
+        : cycleExpenses.slice(-COLLAPSED_COUNT);
+
+    visible.forEach(function (exp){
         const li=document.createElement("li");
         const details=document.createElement("span");
         details.textContent=exp.date + " . " + exp.category+": PKR "+exp.amount+" " +exp.note;
@@ -464,6 +474,16 @@ function renderExpenses(){
         actions.appendChild(deleteEntry);
         li.appendChild(actions);
     });
+
+
+    if (cycleExpenses.length > COLLAPSED_COUNT){
+        toggleBtn.classList.remove("hidden");
+        toggleBtn.textContent = expensesExpanded
+            ? "Show less"
+            : "Show all (" + cycleExpenses.length + ")";
+    } else {
+        toggleBtn.classList.add("hidden");
+    }
 
     document.getElementById("show-spent").textContent=spent;
     const left=settings.allowance-spent;
@@ -573,7 +593,12 @@ function renderPrediction(spent,left,settings){
 
         }
     }
-expenseForm.addEventListener("submit",function(event){
+toggleBtn.addEventListener("click", function(){
+    expensesExpanded = !expensesExpanded;
+    renderExpenses();
+});
+
+    expenseForm.addEventListener("submit",function(event){
     event.preventDefault();
 
     const expense={
@@ -642,6 +667,9 @@ if (saved){
 }
 
 resetBtn.addEventListener("click",function(){
+    if(!confirm("Delete all your data? This can't be undone.")){
+        return;
+    }
     localStorage.removeItem("expenses");
     localStorage.removeItem("settings");
     localStorage.removeItem("categories");
