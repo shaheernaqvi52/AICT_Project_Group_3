@@ -734,7 +734,7 @@ if (summarizeBtn && summaryStatus && summaryResult) {
         }
 
         summarizeBtn.disabled = true;
-        summaryStatus.textContent = "Gemini is analysing your expenses...";
+        summaryStatus.textContent = "Budgie is analysing your expenses...";
         summaryResult.innerHTML = "";
 
         try {
