@@ -95,32 +95,6 @@ All of this maths runs in plain JavaScript in the browser. The AI never calculat
 
 ---
 
-## Run it on your own computer
-
-### Option 1: quick, without AI
-1. Clone the repo:
-   ```bash
-   git clone https://github.com/shaheernaqvi52/AICT_Project_Group_3.git
-   cd AICT_Project_Group_3
-   ```
-2. Open `index.html` in Chrome (double-click it, or use the **Live Server** extension in VS Code).
-
-Everything works except the AI parts. Voice entry falls back to the keyword parser, and the AI summary button will show an error.
-
-### Option 2: full version, with AI
-You need [Node.js](https://nodejs.org/) and a free Google Gemini API key.
-
-1. Install the Vercel CLI: `npm install -g vercel`
-2. In the project folder, create a file called `.env.local` with this line:
-   ```
-   GEMINI_API_KEY=your_key_here
-   ```
-3. Run `vercel dev` and open the address it prints (usually http://localhost:3000).
-
-> ⚠️ **Never commit an API key.** `.env.local` must stay on your computer only.
-
----
-
 ## Deployment
 
 The app is hosted on **Vercel** and connected to this GitHub repo:
@@ -166,13 +140,3 @@ We never push straight to `main`. Every change goes through a pull request:
 - New expenses always get today's date. You can't log an expense for an earlier day yet.
 - Data lives in one browser on one device, so there is no sync between devices, and clearing browser data deletes it.
 - The AI features use Gemini's free tier, so they can be slow or rate-limited at busy times.
-
----
-
-## Ideas for the future
-
-- Pick a date when adding an expense
-- Savings goals, such as putting money aside for a laptop or semester fees
-- Weekly spending check-ins and a nudge when your pace changes
-- Installable app (PWA) with reminders
-- More languages and regional-language voice support
