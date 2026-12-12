@@ -796,3 +796,81 @@ if (summarizeBtn && summaryStatus && summaryResult) {
         }
     });
 }
+
+const exportBtn = document.getElementById("export-csv-btn");
+const exportStatus = document.getElementById("export-status");
+
+// Escape special characters so CSV opens correctly in Excel
+function escapeCSV(value) {
+    const text = String(value ?? "");
+    return '"' + text.replace(/"/g, '""') + '"';
+}
+
+// Export all recorded expenses
+if (exportBtn && exportStatus) {
+    exportBtn.addEventListener("click", function () {
+
+        // Check if there are expenses to export
+        if (!expenses || expenses.length === 0) {
+            exportStatus.textContent =
+                "No expenses available to export. Add an expense first.";
+            return;
+        }
+
+        try {
+            // CSV headings
+            const headers = [
+                "Date",
+                "Category",
+                "Amount (PKR)",
+                "Note"
+            ];
+
+            // Convert expenses into CSV rows
+            const rows = expenses.map(function (expense) {
+                return [
+                    expense.date || "",
+                    expense.category || "",
+                    expense.amount ?? "",
+                    expense.note || ""
+                ];
+            });
+
+            // Create CSV content
+            const csvContent = [headers, ...rows]
+                .map(function (row) {
+                    return row.map(escapeCSV).join(",");
+                })
+                .join("\r\n");
+
+            // Create downloadable CSV file
+            const blob = new Blob(
+                ["\uFEFF" + csvContent],
+                { type: "text/csv;charset=utf-8;" }
+            );
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+
+            const today = new Date().toISOString().slice(0, 10);
+
+            link.href = url;
+            link.download = "budgie-expenses-" + today + ".csv";
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            URL.revokeObjectURL(url);
+
+            exportStatus.textContent =
+                "Expenses exported successfully!";
+
+        } catch (error) {
+            console.error("CSV Export Error:", error);
+
+            exportStatus.textContent =
+                "Unable to export expenses. Please try again.";
+        }
+    });
+}   

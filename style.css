@@ -410,3 +410,21 @@ button{
     padding:6px 14px;
     font-size:0.9rem;
 }
+
+#export-csv-btn {
+    width: 100%;
+    margin-top: 10px;
+    background: var(--sage);
+    color: white;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+#export-csv-btn:hover {
+    background: var(--forest);
+}
+
+#export-status {
+    font-size: 0.9rem;
+    margin-top: 10px;
+}
