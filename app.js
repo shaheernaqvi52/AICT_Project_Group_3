@@ -18,10 +18,196 @@ let expenses=loadJSON("expenses",[]);
 expenses = expenses.map(function(e){
     return { ...e, date: e.date || toDateString(new Date()),id:e.id||newID() };
 });
+let goals=loadJSON("goals",[]);
+let contributions=loadJSON("contributions",[]);
 const toggleBtn = document.getElementById("toggle-expenses");
 const COLLAPSED_COUNT = 2;
 let expensesExpanded = false;
 
+function withdraw(goalId,amount){
+    contributions.push({
+        id:newID(),
+        goalId:goalId,
+        amount:-amount,
+        date:toDateString(new Date())
+    });
+}
+
+function cyclesSinceFirst(goalId,settings){
+    const mine=contributions.filter(function(c){return c.goalId===goalId;});
+    if (mine.length===0){
+        return 0;
+    }
+    const firstDate=mine.map(function(c){ return c.date;}).sort()[0];
+    const firstStart=cycleStartFor(parseDateString(firstDate),settings.payday);
+    const {start}=getCycle(settings.payday);
+    return(start.getFullYear()-firstStart.getFullYear())*12+(start.getMonth()-firstStart.getMonth())+1;
+}
+
+function saveGoals(){
+    localStorage.setItem("goals",JSON.stringify(goals));
+    localStorage.setItem("contributions",JSON.stringify(contributions));
+}
+
+function setAsideInCycle(startStr,nextStr){
+    return contributions.filter(function(c){return c.date >=startStr && c.date<nextStr;}).reduce(function(sum,c){return sum+c.amount;},0);
+}
+
+function moneyLeftNow(){
+    const settings=loadJSON("settings",null);
+    const {start,next}=getCycle(settings.payday);
+    const startStr=toDateString(start);
+    const nextStr=toDateString(next);
+    const spent=expenses.filter(function(e){return e.date>=startStr && e.date<nextStr;}).reduce(function(sum,e){return sum+e.amount;},0);
+    return settings.allowance-spent-setAsideInCycle(startStr,nextStr);
+}
+
+function savedFor(goalId){
+    return contributions.filter(function(c){return c.goalId===goalId;}).reduce(function(sum,c){return sum+c.amount;},0);
+}
+
+function renderGoals(settings){
+    const box=document.getElementById("goal-list");
+    box.innerHTML="";
+    if(goals.length===0){
+        box.textContent="No goals yet.";
+        return;
+    }
+    goals.forEach(function(goal){
+        const message=document.createElement("small");
+        const saved=savedFor(goal.id);
+        const percent=Math.min((saved/goal.target)*100,100);
+        const card=document.createElement("div");
+        card.className="goal-card";
+        const title=document.createElement("strong");
+        title.textContent=goal.name;
+        const amounts=document.createElement("span");
+        amounts.textContent="PKR "+saved+" of PKR "+goal.target;
+        const bar=document.createElement("div");
+        bar.className="goal-bar";
+        const fill=document.createElement("div");
+        fill.className="goal-fill";
+        fill.style.width=percent+"%";
+        bar.appendChild(fill);
+        card.appendChild(title);
+        card.appendChild(amounts);
+        card.appendChild(bar);
+        const projection=document.createElement("small");
+        projection.className="goal-projection";
+        projection.textContent=goalProjection(goal,settings);
+        card.appendChild(projection);
+        const addForm=document.createElement("form");
+        addForm.className="goal-add";
+        const amountInput=document.createElement("input");
+        amountInput.type="number";
+        amountInput.min="1";
+        amountInput.placeholder="Amount to set aside";
+        amountInput.required=true;
+        const addBtn=document.createElement("button");
+        addBtn.type="submit";
+        addBtn.textContent="Set aside";
+        addForm.appendChild(amountInput);
+        addForm.appendChild(addBtn);
+        addForm.addEventListener("submit",function(event){
+            event.preventDefault();
+            const amount=Number(amountInput.value);
+            const left=moneyLeftNow();
+            if (amount>left){
+                message.textContent=left>0?"You only have PKR "+left+" left this cycle.":"No money left this cycle to set aside.";
+                return;
+            }
+            contributions.push({
+                id:newID(),
+                goalId:goal.id,
+                amount:amount,
+                date:toDateString(new Date())
+            });
+            saveGoals();
+            renderExpenses();
+        });
+        card.appendChild(addForm);
+        card.appendChild(message);
+        if (saved>0){
+            const outForm=document.createElement("form");
+            outForm.className="goal-add";
+            const outInput=document.createElement("input");
+            outInput.type="number";
+            outInput.min="1";
+            outInput.max=saved;
+            outInput.placeholder="Amount to take out";
+            outInput.required=true;
+            const outBtn=document.createElement("button");
+            outBtn.type="submit";
+            outBtn.textContent="Take out";
+            outForm.appendChild(outInput);
+            outForm.appendChild(outBtn);
+
+            outForm.addEventListener("submit",function(event){
+                event.preventDefault();
+                const amount=Number(outInput.value);
+                if (amount>saved){
+                    message.textContent="This goal only has PKR "+saved+".";
+                    return;
+                }
+                withdraw(goal.id,amount);
+                saveGoals();
+                renderExpenses();
+            });
+            card.appendChild(outForm);
+        }
+        const deleteGoalBtn=document.createElement("button");
+        deleteGoalBtn.type="button";
+        deleteGoalBtn.textContent="Delete goal";
+        deleteGoalBtn.className="delete-goal-btn";
+        deleteGoalBtn.addEventListener("click",function(){
+            const note = saved>0 ? " Its PKR "+saved+ " will return to your money left.":"";
+            if (!confirm('Delete "'+goal.name+'"?'+note)){
+                return;
+            }
+            if (saved>0){
+                withdraw(goal.id,saved);
+            }
+            goals=goals.filter(function(g){return g.id !== goal.id;});
+            saveGoals();
+            renderExpenses();
+        });
+        card.appendChild(deleteGoalBtn);
+        box.appendChild(card);
+    });
+}
+
+function goalProjection(goal,settings){
+    const saved=savedFor(goal.id);
+    const remaining=goal.target-saved;
+    if(remaining<=0){
+        return "Goal reached!";
+    }
+    const cycles=cyclesSinceFirst(goal.id,settings);
+    if (cycles===0||saved<=0){
+        return "Set some money aside to see when you'll get there.";
+    }
+    const perCycle=Math.round(saved/cycles);
+    const cyclesLeft=Math.ceil(remaining/(saved/cycles));
+    if(cyclesLeft>120){
+        return "At PKR "+perCycle+" per cycle this would take over 10 years.";
+    }
+    const { start } = getCycle(settings.payday);
+    const reach=paydayIn(start.getFullYear(),start.getMonth()+cyclesLeft,settings.payday);
+    const when=reach.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+    return "At PKR "+perCycle+" per cycle: about "+cyclesLeft+(cyclesLeft===1?" more cycle":" more cycles")+", around "+when+".";
+}
+
+document.getElementById("goal-form").addEventListener("submit",function(event){
+    event.preventDefault();
+    goals.push({
+        id:newID(),
+        name:document.getElementById("goal-name").value.trim(),
+        target:Number(document.getElementById("goal-target").value)
+    });
+    saveGoals();
+    event.target.reset();
+    renderExpenses();
+});
 
 function loadJSON(key, fallback){
     try {
@@ -67,15 +253,21 @@ demoBtn.addEventListener("click",function(){
     const payday=Math.min(tenDaysAgo.getDate(),28);
 
     const settings={allowance:15000, payday: payday};
+    const laptopId=newID();
     expenses=[
         {amount:3500,category:"Food",note:"Groceries",date:daysAgo(9),id:newID()},
-        {amount:2250,category:"Transport",note:"Bus ticket home",date:daysAgo(3),id:newID()},
+        {amount:1250,category:"Food",note:"Food from restaurant",date:daysAgo(6),id:newID()},
         {amount:2000,category:"Other",note:"Registration fee for an event",date:daysAgo(4),id:newID()},
-        {amount:1250,category:"Food",note:"Food from restaurant",date:daysAgo(6),id:newID()}
+        {amount:2250,category:"Transport",note:"Bus ticket home",date:daysAgo(3),id:newID()}
+    ];
+    goals=[{id:laptopId, name:"Laptop",target:350000}];
+    contributions=[{id:newID(),goalId:laptopId,amount:8000,date:daysAgo(40)},
+        {id:newID(),goalId:laptopId,amount:2000,date:daysAgo(2)}                    
     ];
 
     localStorage.setItem("settings",JSON.stringify(settings));
     localStorage.setItem("expenses",JSON.stringify(expenses));
+    saveGoals();
     showDashboard(settings);
 });
 
@@ -97,14 +289,24 @@ function renderHistory(settings){
     box.innerHTML="";
 
     const cycles={};
-    expenses.forEach(function(e){
-        const start=cycleStartFor(parseDateString(e.date),settings.payday);
+
+    function entryFor(dateStr){
+        const start=cycleStartFor(parseDateString(dateStr),settings.payday);
         const key=toDateString(start);
         if (!cycles[key]){
-            cycles[key]={start:start,spent:0,byCategory:{}};
+            cycles[key]={start:start,spent:0,setAside:0,byCategory:{}};
         }
-        cycles[key].spent = cycles[key].spent+e.amount;
-        cycles[key].byCategory[e.category]=(cycles[key].byCategory[e.category]||0)+e.amount;
+        return cycles[key];
+    }
+
+    expenses.forEach(function(e){
+        const c=entryFor(e.date);
+        c.spent=c.spent+e.amount;
+        c.byCategory[e.category]=(c.byCategory[e.category]||0)+e.amount;
+    });
+
+    contributions.forEach(function(contribution){
+        entryFor(contribution.date).setAside += contribution.amount;
     });
 
     const keys=Object.keys(cycles).sort().reverse();
@@ -119,8 +321,14 @@ function renderHistory(settings){
         const end=paydayIn(c.start.getFullYear(),c.start.getMonth()+1,settings.payday);
         end.setDate(end.getDate()-1);
         const label=c.start.toLocaleDateString("en-GB",fmt)+" - "+end.toLocaleDateString("en-GB",fmt);
-        const diff=settings.allowance-c.spent;
-        const result=diff>=0 ? "Saved PKR "+diff:"Over by PKR "+Math.abs(diff);
+        const diff=settings.allowance-c.spent-c.setAside;
+        const result=diff>=0 ? "Left over PKR "+diff:"Over by PKR "+Math.abs(diff);
+        let asideText="";
+        if(c.setAside>0){
+            asideText=" . Set aside PKR "+c.setAside;
+        } else if (c.setAside<0){
+            asideText=" . Released PKR "+ Math.abs(c.setAside);
+        }
         const breakdown=Object.keys(c.byCategory).map(function(cat){
             return cat+" "+c.byCategory[cat];
         }).join(" . ");
@@ -130,7 +338,7 @@ function renderHistory(settings){
         const title=document.createElement("strong");
         title.textContent=label;
         const summary=document.createElement("span");
-        summary.textContent="Spent PKR "+c.spent+" . "+result;
+        summary.textContent="Spent PKR "+c.spent+asideText+" . "+result;
         const details=document.createElement("small");
         details.textContent=breakdown;
         card.appendChild(title);
@@ -434,6 +642,8 @@ function renderExpenses(){
         spent=spent+e.amount;
     });
 
+    const setAside=setAsideInCycle(startStr,nextStr);
+
 
     const visible = expensesExpanded
         ? cycleExpenses
@@ -486,7 +696,14 @@ function renderExpenses(){
     }
 
     document.getElementById("show-spent").textContent=spent;
-    const left=settings.allowance-spent;
+    const asideLine = document.getElementById("aside-line");
+    if (setAside < 0){
+        asideLine.textContent = "Released from goals PKR " + Math.abs(setAside);
+    } else {
+        asideLine.textContent = "Set aside PKR " + setAside;
+    }
+
+    const left=settings.allowance-spent-setAside;
     const leftEl=document.getElementById("show-left");
 
     if(left>=0){
@@ -498,11 +715,12 @@ function renderExpenses(){
         leftEl.textContent="Over by PKR "+Math.abs(left);
         document.getElementById("progress-fill").style.background="var(--danger)"
     }
-    const percent=Math.min((spent/settings.allowance)*100,100);
+    const percent=Math.max(0,Math.min(((spent+setAside)/settings.allowance)*100,100));
     document.getElementById("progress-fill").style.width=percent+"%"
 
     renderPrediction(spent,left,settings);
     renderHistory(settings);
+    renderGoals(settings);
     renderCharts(cycleExpenses,settings);
 }
 
@@ -673,6 +891,8 @@ resetBtn.addEventListener("click",function(){
     localStorage.removeItem("expenses");
     localStorage.removeItem("settings");
     localStorage.removeItem("categories");
+    localStorage.removeItem("goals");
+    localStorage.removeItem("contributions");
     location.reload();
 });
 
