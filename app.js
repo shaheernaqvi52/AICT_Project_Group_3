@@ -961,7 +961,7 @@ if (summarizeBtn && summaryStatus && summaryResult) {
             const response = await fetch("/api/summarize", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ expenses: cycleExpenses, allowance: settings.allowance })
+                body: JSON.stringify({ expenses: cycleExpenses, allowance: settings.allowance,setAside: setAsideInCycle(startStr, nextStr) })
             });
 
             const responseText = await response.text();
