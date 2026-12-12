@@ -11,7 +11,7 @@ module.exports = async function (req, res) {
         if(Array.isArray(sent)){
             const cleaned=sent.filter(function(c){return typeof c==="string";}).map(function(c){return c.trim().slice(0,30);}).filter(Boolean);
             const unique=[...new Set(cleaned)].slice(0,20);
-            if(!unique.included("Other")) unique.push("Other");
+            if(!unique.includes("Other")) unique.push("Other");
             categories=unique;
         }
 
