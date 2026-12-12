@@ -428,3 +428,54 @@ button{
     font-size: 0.9rem;
     margin-top: 10px;
 }
+.goal-card{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    padding:12px 0;
+    border-bottom:1px solid var(--mint);
+}
+
+.goal-bar{
+    height:10px;
+    background:var(--mint);
+    border-radius:999px;
+    overflow:hidden;
+}
+
+.goal-fill{
+    height:100%;
+    background:var(--sage);
+    border-radius:999px;
+    transition:width 0.4s;
+}
+.goal-add{
+    display:flex;
+    gap:8px;
+    align-items:center;
+}
+
+.goal-add input{
+    margin-bottom:0;
+}
+.goal-add input{
+    flex:1;
+    width:auto;
+    min-width:0;
+    margin-bottom:0;
+}
+
+.goal-add button{
+    flex-shrink:0;
+    white-space:nowrap;
+}
+.goal-projection{
+    color:var(--sage);
+}
+.delete-goal-btn{
+    align-self:flex-start;
+    padding:4px 12px;
+    font-size:0.85rem;
+    background:var(--mint);
+    color:var(--forest);
+}

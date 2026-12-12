@@ -38,6 +38,7 @@
                     Spent PKR <span id="show-spent">0</span>
                     of PKR <span id="show-allowance"></span>
                 </p>
+                <p class="hero-sub" id="aside-line"></p>
                 <span id="status-pill" class="pill"></span>
                 <p id="prediction"></p>
             </div>
@@ -96,6 +97,14 @@
                 <button type="submit">Add Category</button>
                 <p id="category-status"></p>
             </form>
+
+            <h3>Savings Goals</h3>
+            <form id="goal-form">
+                <input type="text" id="goal-name" maxlength="30" placeholder="Goal (e.g. Phone)" required>
+                <input type="number" id="goal-target" min="1" placeholder="Target amount (PKR)" required>
+                <button type="submit">Add Goal</button>
+            </form>
+            <div id="goal-list"></div>
 
             <div class="section-header">
                 <h3>Recent Expenses</h3>
