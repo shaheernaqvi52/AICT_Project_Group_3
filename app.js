@@ -53,13 +53,52 @@ function setAsideInCycle(startStr,nextStr){
     return contributions.filter(function(c){return c.date >=startStr && c.date<nextStr;}).reduce(function(sum,c){return sum+c.amount;},0);
 }
 
+function allowanceFor(cycleStart,settings){
+    return settings.allowance;
+}
+
+function trackingStart(settings){
+    if (settings.startDate){
+        return cycleStartFor(parseDateString(settings.startDate), settings.payday);
+    }
+    const dates = expenses.map(function(e){ return e.date; })
+        .concat(contributions.map(function(c){ return c.date; }))
+        .sort();
+    if (dates.length === 0){
+        return getCycle(settings.payday).start;
+    }
+    return cycleStartFor(parseDateString(dates[0]), settings.payday);
+}
+
+function carryInFor(targetStart, settings){
+    let cursor = trackingStart(settings);
+    let carry = 0;
+
+    while (cursor < targetStart){
+        const next = paydayIn(cursor.getFullYear(), cursor.getMonth() + 1, settings.payday);
+        const startStr = toDateString(cursor);
+        const nextStr = toDateString(next);
+
+        const spent = expenses
+            .filter(function(e){ return e.date >= startStr && e.date < nextStr; })
+            .reduce(function(sum, e){ return sum + e.amount; }, 0);
+        const aside = setAsideInCycle(startStr, nextStr);
+
+        const leftover = allowanceFor(cursor, settings) + carry - spent - aside;
+        carry = Math.max(0, leftover);
+        cursor = next;
+    }
+    return carry;
+}
+
 function moneyLeftNow(){
     const settings=loadJSON("settings",null);
     const {start,next}=getCycle(settings.payday);
     const startStr=toDateString(start);
     const nextStr=toDateString(next);
     const spent=expenses.filter(function(e){return e.date>=startStr && e.date<nextStr;}).reduce(function(sum,e){return sum+e.amount;},0);
-    return settings.allowance-spent-setAsideInCycle(startStr,nextStr);
+    const carry=carryInFor(start,settings);
+    return allowanceFor(start,settings)+carry-spent-setAsideInCycle(startStr,nextStr);
 }
 
 function savedFor(goalId){
@@ -252,7 +291,7 @@ demoBtn.addEventListener("click",function(){
     tenDaysAgo.setDate(tenDaysAgo.getDate()-10);
     const payday=Math.min(tenDaysAgo.getDate(),28);
 
-    const settings={allowance:15000, payday: payday};
+    const settings={allowance:15000, payday: payday, startDate: daysAgo(10)};
     const laptopId=newID();
     expenses=[
         {amount:3500,category:"Food",note:"Groceries",date:daysAgo(9),id:newID()},
@@ -321,7 +360,9 @@ function renderHistory(settings){
         const end=paydayIn(c.start.getFullYear(),c.start.getMonth()+1,settings.payday);
         end.setDate(end.getDate()-1);
         const label=c.start.toLocaleDateString("en-GB",fmt)+" - "+end.toLocaleDateString("en-GB",fmt);
-        const diff=settings.allowance-c.spent-c.setAside;
+        const carryIn=carryInFor(c.start,settings);
+        const diff=allowanceFor(c.start,settings)+carryIn-c.spent-c.setAside;
+        const carryText=carryIn>0 ? "Carried in PKR "+carryIn+" . " : "";
         const result=diff>=0 ? "Left over PKR "+diff:"Over by PKR "+Math.abs(diff);
         let asideText="";
         if(c.setAside>0){
@@ -338,7 +379,7 @@ function renderHistory(settings){
         const title=document.createElement("strong");
         title.textContent=label;
         const summary=document.createElement("span");
-        summary.textContent="Spent PKR "+c.spent+asideText+" . "+result;
+        summary.textContent=carryText+"Spent PKR "+c.spent+asideText+" . "+result;
         const details=document.createElement("small");
         details.textContent=breakdown;
         card.appendChild(title);
@@ -356,9 +397,9 @@ function categoryTotals(expenses){
     return totals;
 }
 
-function renderCharts(cycleExpenses,settings){
+function renderCharts(cycleExpenses,settings,budget){
     renderCategoryChart(cycleExpenses);
-    renderTimeChart(cycleExpenses,settings);
+    renderTimeChart(cycleExpenses,settings,budget);
 }
 
 function renderCategoryChart(cycleExpenses){
@@ -404,7 +445,7 @@ function renderCategoryChart(cycleExpenses){
 
     box.appendChild(svg);
 }
-function renderTimeChart(cycleExpenses,settings){
+function renderTimeChart(cycleExpenses,settings,budget){
     const box=document.getElementById("time-chart");
     box.innerHTML="";
     if (cycleExpenses.length===0){
@@ -433,7 +474,7 @@ function renderTimeChart(cycleExpenses,settings){
     const left=48, right=392,top=24,bottom=170;
     const rate=running/(todayIdx+1);
     const projected=running+rate*(days-1-todayIdx);
-    const yMax=Math.max(settings.allowance,projected);
+    const yMax=Math.max(budget,projected);
     const xAt=function(d){ return left+(d/(days-1))*(right-left);};
     const yAt=function(v){ return bottom-(v/yMax)*(bottom-top);};
     const svg=svgEl("svg",{
@@ -443,10 +484,10 @@ function renderTimeChart(cycleExpenses,settings){
     });
 
     svg.appendChild(svgEl("line",{x1:left,y1:bottom,x2:right,y2:bottom,class:"chart-axis"}));
-    const limitY=yAt(settings.allowance);
+    const limitY=yAt(budget);
     svg.appendChild(svgEl("line",{x1:left,y1:limitY,x2:right,y2:limitY,class:"chart-limit"}));
     const limitLabel=svgEl("text",{x:left,y:limitY-6,class:"chart-value"});
-    limitLabel.textContent="Allowance PKR "+settings.allowance;
+    limitLabel.textContent="Budget PKR "+budget;
     svg.appendChild(limitLabel);
 
     let points="";
@@ -643,6 +684,8 @@ function renderExpenses(){
     });
 
     const setAside=setAsideInCycle(startStr,nextStr);
+    const carry=carryInFor(start,settings);
+    const budget=allowanceFor(start,settings)+carry;
 
 
     const visible = expensesExpanded
@@ -702,8 +745,10 @@ function renderExpenses(){
     } else {
         asideLine.textContent = "Set aside PKR " + setAside;
     }
+    document.getElementById("carry-line").textContent =
+    carry > 0 ? "Carried over from last cycle PKR " + carry : "";
 
-    const left=settings.allowance-spent-setAside;
+    const left=budget-spent-setAside;
     const leftEl=document.getElementById("show-left");
 
     if(left>=0){
@@ -715,13 +760,13 @@ function renderExpenses(){
         leftEl.textContent="Over by PKR "+Math.abs(left);
         document.getElementById("progress-fill").style.background="var(--danger)"
     }
-    const percent=Math.max(0,Math.min(((spent+setAside)/settings.allowance)*100,100));
+    const percent=Math.max(0,Math.min(((spent+setAside)/budget)*100,100));
     document.getElementById("progress-fill").style.width=percent+"%"
 
     renderPrediction(spent,left,settings);
     renderHistory(settings);
     renderGoals(settings);
-    renderCharts(cycleExpenses,settings);
+    renderCharts(cycleExpenses,settings,budget);
 }
 
 function svgEl(name,attrs){
@@ -874,7 +919,7 @@ form.addEventListener("submit",function (event){
     const allowance = Number(document.getElementById("allowance").value);
     const payday=Number(document.getElementById("payday").value);
 
-    const settings={allowance: allowance, payday: payday};
+    const settings={allowance: allowance, payday: payday, startDate: toDateString(new Date())};
     localStorage.setItem("settings",JSON.stringify(settings));
     showDashboard(settings);
 });
@@ -961,7 +1006,12 @@ if (summarizeBtn && summaryStatus && summaryResult) {
             const response = await fetch("/api/summarize", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ expenses: cycleExpenses, allowance: settings.allowance,setAside: setAsideInCycle(startStr, nextStr) })
+                body: JSON.stringify({
+                    expenses: cycleExpenses,
+                    allowance: allowanceFor(start, settings),
+                    setAside: setAsideInCycle(startStr, nextStr),
+                    carriedOver: carryInFor(start, settings)
+                })
             });
 
             const responseText = await response.text();
