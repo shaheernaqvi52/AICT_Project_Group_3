@@ -15,6 +15,7 @@ module.exports = async function (req, res) {
 
         const allowance = Number(req.body && req.body.allowance) || 0;
         const setAside = Number(req.body && req.body.setAside) || 0;
+        const carriedOver = Number(req.body && req.body.carriedOver) || 0;
 
         if (expenses.length === 0) {
             return res.status(400).json({ error: "No expenses provided" });
@@ -43,19 +44,21 @@ module.exports = async function (req, res) {
         })[0];
 
         const spendingData = {
-        allowance: allowance,
-        totalSpent: totalSpent,
-        setAside: setAside,
-        remaining: allowance - totalSpent - setAside,
-        categoryTotals: categoryTotals,
-        topCategory: topCategory
-    };
+             allowance: allowance,
+            carriedOver: carriedOver,
+            totalSpent: totalSpent,
+            setAside: setAside,
+            remaining: allowance + carriedOver - totalSpent - setAside,
+            categoryTotals: categoryTotals,
+            topCategory: topCategory
+        };
 
         const prompt =
             `You are a helpful budgeting assistant for a student in Pakistan. ` +
             `All amounts are in PKR. Here are the expense records: ${JSON.stringify(safeExpenses)}. ` +
             `Here are the exact spending calculations already performed by JavaScript: ${JSON.stringify(spendingData)}. ` +
             `In these calculations, setAside is money the student moved into savings goals this cycle (a negative number means money was released back). It is savings, not spending, and remaining already accounts for it. ` +
+            `carriedOver is unspent money from the previous cycle that was added to this cycle's budget; remaining already includes it. ` +
             `Use these provided calculations exactly. Do not recalculate, estimate, or change any totals or category amounts. ` +
             `The highest spending category is already identified. Do not choose a different one. ` +
             `Give a short, friendly and practical spending summary. ` +
