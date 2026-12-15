@@ -659,7 +659,6 @@ function setPill(text,type){
 } 
 
 function showDashboard(settings){
-    document.getElementById("show-allowance").textContent=settings.allowance;
     document.getElementById("show-payday").textContent=settings.payday;
     setupScreen.classList.add("hidden");
     dashboard.classList.remove("hidden");
@@ -739,6 +738,7 @@ function renderExpenses(){
     }
 
     document.getElementById("show-spent").textContent=spent;
+    document.getElementById("show-allowance").textContent=budget;
     const asideLine = document.getElementById("aside-line");
     if (setAside < 0){
         asideLine.textContent = "Released from goals PKR " + Math.abs(setAside);
