@@ -54,7 +54,16 @@ function setAsideInCycle(startStr,nextStr){
 }
 
 function allowanceFor(cycleStart,settings){
-    return settings.allowance;
+    const startStr=toDateString(cycleStart);
+    let amount=settings.allowance;
+    let latest="";
+    (settings.allowanceChanges||[]).forEach(function(change){
+        if(change.from<=startStr && change.from>=latest){
+            amount=change.amount;
+            latest=change.from;
+        }
+    });
+    return amount;
 }
 
 function trackingStart(settings){
@@ -245,6 +254,30 @@ document.getElementById("goal-form").addEventListener("submit",function(event){
     });
     saveGoals();
     event.target.reset();
+    renderExpenses();
+});
+
+document.getElementById("allowance-form").addEventListener("submit",function(event){
+    event.preventDefault();
+    const settings=loadJSON("settings",null);
+    const {start,next}=getCycle(settings.payday);
+
+    const when=document.getElementById("allowance-start").value;
+    const from=toDateString(when==="now" ? start : next);
+    const amount=Number(document.getElementById("new-allowance").value);
+    if(!(amount>=0)){
+        return;
+    }
+
+    const changes=(settings.allowanceChanges||[]).filter(function(c){
+        return c.from!==from;
+    });
+    changes.push({from:from,amount:amount});
+    settings.allowanceChanges=changes;
+
+    localStorage.setItem("settings",JSON.stringify(settings));
+    event.target.reset();
+    document.getElementById("allowance-status").textContent="Allowance saved.";
     renderExpenses();
 });
 
@@ -739,6 +772,9 @@ function renderExpenses(){
 
     document.getElementById("show-spent").textContent=spent;
     document.getElementById("show-allowance").textContent=budget;
+    const nextLabel=next.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+    document.getElementById("allowance-summary").textContent=
+        "This cycle: PKR "+allowanceFor(start,settings)+" . Next cycle (from "+nextLabel+"): PKR "+allowanceFor(next,settings);
     const asideLine = document.getElementById("aside-line");
     if (setAside < 0){
         asideLine.textContent = "Released from goals PKR " + Math.abs(setAside);
