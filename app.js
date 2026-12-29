@@ -23,6 +23,7 @@ let contributions=loadJSON("contributions",[]);
 const toggleBtn = document.getElementById("toggle-expenses");
 const COLLAPSED_COUNT = 2;
 let expensesExpanded = false;
+let incomes=loadJSON("incomes",[]);
 
 function withdraw(goalId,amount){
     contributions.push({
@@ -53,6 +54,16 @@ function setAsideInCycle(startStr,nextStr){
     return contributions.filter(function(c){return c.date >=startStr && c.date<nextStr;}).reduce(function(sum,c){return sum+c.amount;},0);
 }
 
+function saveIncomes(){
+    localStorage.setItem("incomes",JSON.stringify(incomes));
+}
+
+function incomeInCycle(startStr,nextStr){
+    return incomes
+        .filter(function(i){return i.date>=startStr && i.date<nextStr;})
+        .reduce(function(sum,i){return sum+i.amount;},0);
+}
+
 function allowanceFor(cycleStart,settings){
     const startStr=toDateString(cycleStart);
     let amount=settings.allowance;
@@ -72,6 +83,7 @@ function trackingStart(settings){
     }
     const dates = expenses.map(function(e){ return e.date; })
         .concat(contributions.map(function(c){ return c.date; }))
+        .concat(incomes.map(function(i){ return i.date; }))
         .sort();
     if (dates.length === 0){
         return getCycle(settings.payday).start;
@@ -93,7 +105,8 @@ function carryInFor(targetStart, settings){
             .reduce(function(sum, e){ return sum + e.amount; }, 0);
         const aside = setAsideInCycle(startStr, nextStr);
 
-        const leftover = allowanceFor(cursor, settings) + carry - spent - aside;
+        const extra = incomeInCycle(startStr, nextStr);
+        const leftover = allowanceFor(cursor, settings) + carry + extra - spent - aside;
         carry = Math.max(0, leftover);
         cursor = next;
     }
@@ -107,7 +120,7 @@ function moneyLeftNow(){
     const nextStr=toDateString(next);
     const spent=expenses.filter(function(e){return e.date>=startStr && e.date<nextStr;}).reduce(function(sum,e){return sum+e.amount;},0);
     const carry=carryInFor(start,settings);
-    return allowanceFor(start,settings)+carry-spent-setAsideInCycle(startStr,nextStr);
+    return allowanceFor(start,settings)+carry+incomeInCycle(startStr,nextStr)-spent-setAsideInCycle(startStr,nextStr);
 }
 
 function savedFor(goalId){
@@ -281,6 +294,47 @@ document.getElementById("allowance-form").addEventListener("submit",function(eve
     renderExpenses();
 });
 
+document.getElementById("income-form").addEventListener("submit",function(event){
+    event.preventDefault();
+    const amount=Number(document.getElementById("income-amount").value);
+    if(!(amount>0)){
+        return;
+    }
+    incomes.push({
+        id:newID(),
+        amount:amount,
+        note:document.getElementById("income-note").value.trim(),
+        date:toDateString(new Date())
+    });
+    saveIncomes();
+    event.target.reset();
+    renderExpenses();
+});
+
+function renderIncomes(startStr,nextStr){
+    const list=document.getElementById("income-list");
+    list.innerHTML="";
+    incomes
+        .filter(function(i){return i.date>=startStr && i.date<nextStr;})
+        .forEach(function(inc){
+            const li=document.createElement("li");
+            const text=document.createElement("span");
+            text.textContent=inc.date+" . PKR "+inc.amount+(inc.note ? " "+inc.note : "");
+            const del=document.createElement("button");
+            del.type="button";
+            del.textContent="X";
+            del.className="delete-btn";
+            del.addEventListener("click",function(){
+                incomes=incomes.filter(function(i){return i.id!==inc.id;});
+                saveIncomes();
+                renderExpenses();
+            });
+            li.appendChild(text);
+            li.appendChild(del);
+            list.prepend(li);
+        });
+}
+
 function loadJSON(key, fallback){
     try {
         return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -366,7 +420,7 @@ function renderHistory(settings){
         const start=cycleStartFor(parseDateString(dateStr),settings.payday);
         const key=toDateString(start);
         if (!cycles[key]){
-            cycles[key]={start:start,spent:0,setAside:0,byCategory:{}};
+            cycles[key]={start:start,spent:0,setAside:0,income:0,byCategory:{}};
         }
         return cycles[key];
     }
@@ -379,6 +433,10 @@ function renderHistory(settings){
 
     contributions.forEach(function(contribution){
         entryFor(contribution.date).setAside += contribution.amount;
+    });
+
+    incomes.forEach(function(inc){
+    entryFor(inc.date).income += inc.amount;
     });
 
     const keys=Object.keys(cycles).sort().reverse();
@@ -394,8 +452,9 @@ function renderHistory(settings){
         end.setDate(end.getDate()-1);
         const label=c.start.toLocaleDateString("en-GB",fmt)+" - "+end.toLocaleDateString("en-GB",fmt);
         const carryIn=carryInFor(c.start,settings);
-        const diff=allowanceFor(c.start,settings)+carryIn-c.spent-c.setAside;
+        const diff=allowanceFor(c.start,settings)+carryIn+c.income-c.spent-c.setAside;
         const carryText=carryIn>0 ? "Carried in PKR "+carryIn+" . " : "";
+        const extraText=c.income>0 ? "Extra money PKR "+c.income+" . " : "";
         const result=diff>=0 ? "Left over PKR "+diff:"Over by PKR "+Math.abs(diff);
         let asideText="";
         if(c.setAside>0){
@@ -412,7 +471,7 @@ function renderHistory(settings){
         const title=document.createElement("strong");
         title.textContent=label;
         const summary=document.createElement("span");
-        summary.textContent=carryText+"Spent PKR "+c.spent+asideText+" . "+result;
+        summary.textContent=carryText+extraText+"Spent PKR "+c.spent+asideText+" . "+result;
         const details=document.createElement("small");
         details.textContent=breakdown;
         card.appendChild(title);
@@ -717,7 +776,8 @@ function renderExpenses(){
 
     const setAside=setAsideInCycle(startStr,nextStr);
     const carry=carryInFor(start,settings);
-    const budget=allowanceFor(start,settings)+carry;
+    const extra=incomeInCycle(startStr,nextStr);
+    const budget=allowanceFor(start,settings)+carry+extra;
 
 
     const visible = expensesExpanded
@@ -783,6 +843,8 @@ function renderExpenses(){
     }
     document.getElementById("carry-line").textContent =
     carry > 0 ? "Carried over from last cycle PKR " + carry : "";
+    document.getElementById("extra-line").textContent =
+    extra > 0 ? "Extra money added PKR " + extra : "";
 
     const left=budget-spent-setAside;
     const leftEl=document.getElementById("show-left");
@@ -803,6 +865,7 @@ function renderExpenses(){
     renderHistory(settings);
     renderGoals(settings);
     renderCharts(cycleExpenses,settings,budget);
+    renderIncomes(startStr,nextStr);
 }
 
 function svgEl(name,attrs){
@@ -974,6 +1037,7 @@ resetBtn.addEventListener("click",function(){
     localStorage.removeItem("categories");
     localStorage.removeItem("goals");
     localStorage.removeItem("contributions");
+    localStorage.removeItem("incomes");
     location.reload();
 });
 
@@ -1046,7 +1110,8 @@ if (summarizeBtn && summaryStatus && summaryResult) {
                     expenses: cycleExpenses,
                     allowance: allowanceFor(start, settings),
                     setAside: setAsideInCycle(startStr, nextStr),
-                    carriedOver: carryInFor(start, settings)
+                    carriedOver: carryInFor(start, settings),
+                    extraMoney: incomeInCycle(startStr, nextStr)
                 })
             });
 
