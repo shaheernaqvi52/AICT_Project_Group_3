@@ -46,6 +46,24 @@
 
             <p>Allowance arrives on day <span id="show-payday"></span></p>
 
+            <h3>Allowance</h3>
+            <p id="allowance-summary"></p>
+            <form id="allowance-form">
+                <label for="new-allowance">New allowance (PKR)</label>
+                <input type="number" id="new-allowance" min="0" required>
+
+                <label for="allowance-start">Starts</label>
+                <small>Money arrived early? Choose 'From next payday'. It will be ready when the new cycle starts.</small>
+                <select id="allowance-start">
+                    <option value="next">From next payday</option>
+                    <option value="now">From this cycle</option>
+                </select>
+
+
+                <button type="submit">Save allowance</button>
+            </form>
+            <p id="allowance-status" role="status"></p>
+
             <h3>Add Expense</h3>
 
             <form id="expense-form">
